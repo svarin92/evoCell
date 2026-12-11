@@ -22,6 +22,25 @@ type Zone struct {
 	SignalBudget float64  // local quorum intensity
 }
 
+// NewGrammarZoning builds the tissue's topology from the grammar's NATIVE
+// data (non-terminal → the symbol texts of its productions): each
+// non-terminal becomes a zone, each production a neighborhood contract.
+// The data comes from the ADAPTER's pre-processing (IDerivationResolver.
+// SymbolTable): evocell never imports evoGo's models — the grammar
+// arrives already translated. There is no duplication: the tissue is
+// structured starting from evoGo.
+func NewGrammarZoning(rules map[string][]string) *GrammarZoning {
+	z := &GrammarZoning{zones: make(map[string]*Zone, len(rules))}
+
+	for nt, children := range rules {
+		z.zones[nt] = &Zone{
+			NonTerminal: nt,
+			Neighbors:   children,
+		}
+	}
+	return z
+}
+
 // PropagateQuorum propagates the quorum across zones: a noun phrase (NP) 
 // zone that has reached syntactic agreement emits a stability signal that 
 // dampens mutations in the neighboring verb phrase (VP) zone (an emergent,

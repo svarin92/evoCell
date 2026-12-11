@@ -25,8 +25,19 @@ type ZoneSpec struct {
 	// The potential sub-zones (BNF hierarchy) where the organs will assemble.
 	Children []string
 
-	// The contextual subcategory (e.g., "root", "suffix"), discovered on the 
-	// fly by evoGo (cf. WeakestNT). An empty profile corresponds to the basic 
-	// filtering of the non-terminal.
+	// The contextual subcategory: a category name GLOSSED by the host's
+	// discovery (evoGo's morphological vocabulary, cf. WeakestNT) —
+	// never a category invented by the tissue. An empty profile
+	// corresponds to the basic filtering of the non-terminal.
 	Profile string
+
+	// The zone's CODON DOMAIN within the host genome (v1.3.1): the
+	// segment [Anchor, Anchor+Span). Derived by the adapter from the
+	// zoning round-robin, it enforces the PARTIALITY principle: a
+	// cell only ever integrates the segment of its own zone — a
+	// full-genome rewrite belongs to the evolutionary loop's descent,
+	// never to a cellular intervention. Span = 0: no domain (no
+	// partial integration).
+	Anchor int
+	Span   int
 }

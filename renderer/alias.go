@@ -19,4 +19,8 @@ type (
 
 	CellID       = evocell.CellID
 	GeneFragment = evocell.GeneFragment
+
+	// Sealed tissue messages (perception & command) — Record's type switch 
+	// keys on them.
+	DifferentiationSignal = evocell.DifferentiationSignal
 )

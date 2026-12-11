@@ -14,11 +14,18 @@ import (
 
 // Interfaces imported to ensure architectural consistency.
 type (
+	IDerivationResolver    = interfaces.IDerivationResolver
 	IGenomeCarrier         = interfaces.IGenomeCarrier
+	IHybridizationBinder   = interfaces.IHybridizationBinder
 	IHybridizationHook     = interfaces.IHybridizationHook
 	IMorphologicalPatterns = interfaces.IMorphologicalPatterns
 	IIndividual            = interfaces.IIndividual
 	IRuleModel             = interfaces.IRuleModel
+
+	// v1.4.0: acquired immunity (host-side read of the tissue's
+	// consolidated emerging profiles).
+	IAcquiredProfileSource = interfaces.IAcquiredProfileSource
+	AcquiredProfile        = interfaces.AcquiredProfile
 )
 
 // Alias ​​for concrete types.

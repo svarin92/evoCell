@@ -6,10 +6,10 @@ package interfaces
 // WorldSample is a sample of the WORLD—it expresses no specific GOAL. The 
 // hook releases the vocabulary corpus drop by drop (a morphogen gradient); 
 // the membrane perceives it, and the nucleus refines its profile through 
-// UNSUPERVISED distributional heuristics (prefixes/suffixes shared across 
-// samples—with no one labeling anything as a "root"). 
-// Contract DATA: IPlasticNucleus.Observe consumes it; the sealed WorldSampleMsg 
-// (root) envelope carries it.
+// UNSUPERVISED distributional heuristics (recurring n-grams shared across
+// samples and their position classes—with no one labeling anything).
+// Contract DATA: IPlasticNucleus.Observe consumes it; the sealed WorldSampleMsg
+// envelope carries it.
 //
 // The sample carries NEITHER the evaluator’s target NOR the fitness—only the 
 // morphological regularity of the world. The cell learns that "this language 

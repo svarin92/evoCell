@@ -3,9 +3,9 @@
 // See the LICENSE file for details.
 package renderer
 
-// NewObserver construit l'Observateur. Le hook (adapter.go) le détient
-// et le nourrit aux charnières de génération ; le binaire applicatif
-// l'exporte en fin de run — jamais les cellules.
+// NewObserver builds the Observer. The hook (adapter.go) holds it
+// and feeds it at the generation hinges; the application binary
+// exports it at the end of the run — never the cells.
 func NewObserver(cfg Config) *Observer {
 	return &Observer{Zones: make(map[string]*ZoneView)}
 }

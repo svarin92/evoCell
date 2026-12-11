@@ -1,0 +1,23 @@
+# World corpus: an English declension around "golden".
+# One word per line; an optional weight may follow the word (default 1.0).
+# Lines starting with '#' and empty lines are ignored.
+#
+# This is the WORLD (vocabulary) — never the TARGET: the evaluator's
+# goal never transits through this channel (StreamWorld contract).
+# The plastic nuclei extract regularities from it through unsupervised
+# heuristics (e.g. the recurring -en endings → the emergent motif
+# "en@final", glossed by the host's discovery, never named here).
+golden 1.0
+gold 0.6
+goldenrod 0.3
+goldsmith 0.2
+wooden 0.8
+olden 0.7
+woolen 0.5
+earthen 0.5
+silken 0.6
+leaden 0.6
+oaken 0.4
+ashen 0.5
+wheaten 0.3
+gilden 0.3

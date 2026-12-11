@@ -5,9 +5,9 @@ package interfaces
 
 // interfaces/fragment.go — the contract’s data model.
 
-// CellID identifie une cellule dans le tissu (traçage, annuaire du
-// Space). Donnée de contrat : GeneFragment.From l'exige, donc elle
-// vit dans le paquet des contrats.
+// CellID identifies a cell within the tissue (tracing, Space
+// directory). Contract data: GeneFragment.From requires it, so it
+// lives in the contracts package.
 type CellID int
 
 // GeneFragment is a piece of genetic DATA that passes through all 
@@ -22,6 +22,6 @@ type GeneFragment struct {
 	// at the end of the collection phase. Empty in the case of an excretion 
 	// fragment (HGT) — only the COLLECTION snapshot carries the acquired 
 	// knowledge (LearnedProfiles).
-	Profile string   // emerging profile for the zone (e.g., "suffix:en")
+	Profile string   // emerging motifs of the zone (e.g., "go@initial|en@final")
 	Support float64  // relative evidence of the profile (heuristic)
 }

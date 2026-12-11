@@ -11,13 +11,24 @@ import (
 	"github.com/vladopajic/go-actor/actor"
 )
 
-// Membrane is an actor: the cell's sole entry and exit point. It has TWO 
-// mailboxes: one for exchanges with its cell (metabolism), and one for 
-// exchanges with the tissue (ecosystem).
+// Membrane is an actor: the cell's sole entry and exit point. It has TWO
+// mailboxes of its own, plus a send-only reference to the CELL's inbox.
+//
+// ⚠ One mailbox per consumer (go-actor semantics): a mailbox delivers
+// each message to exactly ONE receiver. Sharing a mailbox between the
+// membrane and the cell would make them silently steal each other's
+// messages — and relaying into one's OWN inbox makes the membrane swallow
+// what it meant to forward (the bug that froze the tissue's dynamics).
 type Membrane struct {
 
-	// metabolism: private channel between cell and membrane.
+	// metabolismMbx: the membrane's OWN inbox (its side of the
+	// metabolism channel) — Tick (porosity) and future ExcreteRequest.
 	metabolismMbx actor.Mailbox[IMessage]
+
+	// cellMbx: the CELL's inbox — send-only from the membrane. Every
+	// relay (verdicts, differentiation, world samples, signals) lands
+	// HERE: the cell never hears the outside world directly.
+	cellMbx actor.Mailbox[IMessage]
 
 	// Ecosystem: channel with neighboring membranes (via Space).
 	tissueMbx     actor.Mailbox[IMessage]
@@ -89,7 +100,14 @@ func (m *Membrane) handleTissue(ctx actor.Context, msg IMessage) {
 		if verdict.Accepted {
 
 			// Transfer validated → relayed to the cell via metabolism.
-			m.metabolismMbx.Send(ctx, AbsorbVerdict{Verdict: verdict})
+			// The FRAGMENT travels WITH the verdict: the membrane is a
+			// gateway, not a paper shredder — dropping the matter here
+			// would leave integrate() with empty codons forever (the
+			// zero-value AbsorbVerdict bug: verdict without fragment).
+			m.cellMbx.Send(ctx, AbsorbVerdict{
+				Fragment: frag,
+				Verdict:  verdict,
+			})
 
 		}
 
@@ -97,7 +115,7 @@ func (m *Membrane) handleTissue(ctx actor.Context, msg IMessage) {
 
 		// --- SIGNALING — quorum sensing--- 
 		// The signal crosses the membrane and influences the cell's behavior.
-		m.metabolismMbx.Send(ctx, BroadcastSignal{Signal: v})
+		m.cellMbx.Send(ctx, BroadcastSignal{Signal: v})
 	
 
 	case PorosityUpdate:
@@ -112,7 +130,7 @@ func (m *Membrane) handleTissue(ctx actor.Context, msg IMessage) {
 		// cell: it is the sole gateway to the outside world, converting 
 		// context into specialization — the cell itself never hears the 
 		// rationale.
-		m.metabolismMbx.Send(ctx, v)
+		m.cellMbx.Send(ctx, v)
 
 	case WorldSampleMsg:
 
@@ -120,7 +138,7 @@ func (m *Membrane) handleTissue(ctx actor.Context, msg IMessage) {
 		// hook, drop by drop). The membrane is the cell’s sensory organ: 
 		// it perceives, it relays — the nucleus will learn what these 
 		// morphological statistics signify for ITS own zone.
-		m.metabolismMbx.Send(ctx, v)
+		m.cellMbx.Send(ctx, v)
 
 	}
 

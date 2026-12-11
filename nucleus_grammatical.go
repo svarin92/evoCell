@@ -3,6 +3,10 @@
 // See the LICENSE file for details.
 package evocell
 
+import (
+	"strings" // Consolidate: joining the per-class dominant motifs
+)
+
 // nucleus_grammatical.go — the generic implementation of the nucleus.
 
 /* ImmuneNucleus */
@@ -37,6 +41,17 @@ func (n *ImmuneNucleus) CanAbsorb(f GeneFragment) bool {
 
 /* NucleusGrammatical */
 
+// NewNucleusGrammatical builds a grammatical nucleus from its ZoneSpec
+// (data read from the current BNF — no category is hard-coded). The
+// learning maps MUST be initialized here: Observe/Consolidate write to
+// them, and a nil map would panic on the first write (deferred, sneaky).
+func NewNucleusGrammatical(spec ZoneSpec) *NucleusGrammatical {
+	return &NucleusGrammatical{
+		spec:      spec,
+		motifFreq: make(map[string]float64),
+	}
+}
+
 type NucleusGrammatical struct {
 	spec ZoneSpec  // data from the current grammar
 
@@ -53,7 +68,32 @@ type NucleusGrammatical struct {
 	// the profile (LearnedProfile).
 	samples int  // samples ingested
 	totalWeight float64  // observed cumulative weight
-	motifFreq map[string]float64  // motif « seq@position » → fréquence pondérée
+	motifFreq map[string]float64  // motif "seq@position" → weighted frequency
+
+	// consolidatedSupport: the evidence (mean of the members' relative
+	// supports) of the last profile CONSOLIDATED by phase 2. It is the
+	// conjecture's evidence at proposal time — frozen there, so that
+	// further observations cannot silently rewrite the evidence of an
+	// already-proposed knowledge.
+	consolidatedSupport float64
+
+	// gloss: the category NAME posed by a refinement command (the
+	// host's morphological vocabulary — evoGo's discovery glosses).
+	// Separate field from spec.Profile (the learned motif label): the
+	// command vocabulary and the perception vocabulary must never
+	// overwrite each other.
+	gloss string
+
+	// --- Zone-filtered perception (receptor specificity, v1.3.1) ---
+
+	// terminalSet: the zone's terminal CHARACTER alphabet, cached on
+	// first observation (built from ZoneSpec.Terminals). Nil = not yet
+	// built. The nucleus only binds motifs whose matter it can express.
+	terminalSet map[rune]bool
+	// perceptive: false when the zone has NO known terminals — the
+	// nucleus then perceives everything (a zone without an alphabet
+	// has no license to be blind; honest default, documented).
+	perceptive bool
 }
 
 // CanAbsorb derives the predicate from the TERMINALS of the specialization —
@@ -89,8 +129,10 @@ func (n *NucleusGrammatical) Zone() ZoneSpec { return n.spec }
 // its profile through iterative exposure to morphological regularities.
 //
 // Unsupervised Mechanism: No external labeling is required; the statistical
-// distribution guides the emergence of structures. Recurring terminal n-grams
-// become candidate "suffixes," while frequent prefixes become "roots."
+// distribution guides the emergence of structures. Recurring n-grams at a
+// position become candidate REGULARITIES — the tissue never names them:
+// category names (evoGo's morphological glosses, human readings) are posed
+// by the HOST after the fact, never by the observation.
 
 // Sufficient heuristic thresholds, without which profiles cannot emerge. 
 // A rare regularity does not constitute knowledge.
@@ -100,24 +142,23 @@ const (
 )
 
 // --- EPISTEMOLOGY: The heuristic does NOT KNOW what it is looking for.
-// Prohibit a priori categories ("suffix", "root") during the observation 
-// phase: searching for final n-grams is already asserting that the 
-// morphological world is made of suffixes — a category established BEFORE 
-// observation.
+// Prohibit a priori categories (evoGo's glosses, human morphological
+// names) during the observation phase: searching for final n-grams is
+// already asserting that the morphological world is made of suffixes —
+// a category established BEFORE observation.
 //
 // The discipline is twofold:
-//  1. IDENTIFY: accumulate n-grams across ALL positions (initial, medial, 
-//     final), weighted.
-//  2. PROPOSE: a regularity = (n-gram, dominant position) above thresholds. 
-//     The category emerges from this (final → final regularity; initial → 
-//     initial...); it is never posited a priori.
+//  1. IDENTIFY: accumulate n-grams across ALL positions (initial, medial,
+//     final — cf. PositionClasses, the complete ordinal partition),
+//     weighted.
+//  2. PROPOSE: a regularity = (n-gram, dominant position) above
+//     thresholds. The class is part of the proposal; the CATEGORY NAME
+//     is never posited here — it is glossed by the host afterwards.
 //
 // Immunological analogy:
-// The immune system recognizes patterns without knowing the concept of 
-// "virus"; we label its discoveries after the fact. The linguistic name 
-// ("suffix") is a gloss provided by the host or the human, never by the 
-// tissue. The consolidated profile is the PATTERN ("en@final"), not a 
-// label.
+// The immune system recognizes patterns without knowing the concept of
+// "virus"; we label its discoveries after the fact. The consolidated
+// profile is the PATTERN ("en@final"), not a label.
 
 // Observe - phase 1: accumulate material (no decision here).
 func (n *NucleusGrammatical) Observe(sample WorldSample) {
@@ -131,46 +172,170 @@ func (n *NucleusGrammatical) Observe(sample WorldSample) {
 
 	// All n-grams of length 2, at ALL their positions: the position is part 
 	// of the observation, not the hypothesis.
+	//
+	// RECEPTOR SPECIFICITY (zone-filtered perception, v1.3.1): the
+	// nucleus only binds the motifs its zone can EXPRESS — an n-gram
+	// is accumulated only if every character of its sequence belongs
+	// to the zone's terminal alphabet (ZoneSpec.Terminals). A vowel
+	// nucleus does not learn "go@initial" (it cannot produce 'g');
+	// a consonant nucleus does not learn "en@final" (it cannot produce
+	// 'e'). Positions remain those of the SAMPLE (the world's
+	// structure is never reinterpreted), only the matter is filtered.
+	//
+	// A zone with NO known terminals perceives everything (graceful
+	// default: without an alphabet, no discrimination is honest).
+	//
+	// Consequence for the audit: profiles become ZONE-SPECIFIC — the
+	// localization criterion of the emerging forms (each enzyme
+	// attributed to the zones that can express it) becomes satisfiable.
+	// The support keeps its meaning: the share of the zone's EXPOSURE
+	// (totalWeight) carrying the motif.
 	for _, m := range allNGrams(sample.Text, 2) {
+		if !n.expressible(m) {
+			continue  // this motif is not of this zone's matter
+		}
 		n.motifFreq[m] += sample.Weight  // key « seq@position »
 	}
 
 }
 
-// Consolidate - phase 2: proposes a category. It is called after each
-// observation: if a pattern exceeds the thresholds, it becomes the profile 
-// for the zone. The proposed category is DERIVED from the dominant position 
-// of the observed pattern.
+// expressible reports whether every character of the motif's sequence
+// belongs to the zone's terminal alphabet. The alphabet is cached on
+// first use (a set built from ZoneSpec.Terminals — the characters of
+// each terminal, since n-grams are character-based; a multi-character
+// terminal contributes all its characters). An EMPTY alphabet accepts
+// everything: no knowledge of the alphabet is no license to be blind.
+func (n *NucleusGrammatical) expressible(motif string) bool {
+	if n.terminalSet == nil {
+		n.terminalSet = make(map[rune]bool)
+		for _, t := range n.spec.Terminals {
+			for _, r := range t {
+				n.terminalSet[r] = true
+			}
+		}
+		n.perceptive = len(n.terminalSet) > 0
+	}
+
+	if !n.perceptive {
+		return true // no alphabet: graceful default, perceive everything
+	}
+
+	at := strings.Index(motif, "@")
+	if at < 0 {
+		return false // malformed motif: honest refusal
+	}
+	for _, r := range motif[:at] {
+		if !n.terminalSet[r] {
+			return false
+		}
+	}
+	return true
+}
+
+// Consolidate - phase 2: proposes categories. It is called after each
+// observation: the regularities (one per position class) that exceed
+// the thresholds become the profile of the zone. Each proposed category
+// is DERIVED from the dominant position class of its observed pattern.
 func (n *NucleusGrammatical) Consolidate() {
 
 	if n.samples < MinSamplesForProfile {
 		return  // insufficient material: do not speculate based on nothing
 	}
 
-	best, freq := argMax(n.motifFreq)
+	// v1.3.1 — CONSOLIDATION BY POSITION CLASS. The former body proposed
+	// only the single GLOBAL argMax motif: on a corpus where "en@final"
+	// dominates, a genuine initial regularity ("go@initial" from
+	// golden/gold/...) could NEVER surface — the initial form was
+	// structurally invisible. This was even an infidelity to the
+	// epistemology above: IDENTIFY accumulates ALL positions, so
+	// PROPOSE must consider EACH position class. The consolidated
+	// profile is the SET of the per-class dominants (cf. PositionClasses)
+	// that EACH exceed
+	// MinProfileSupport, joined by "|". No class above the threshold →
+	// no proposal (honest silence). Classes with no observation stay
+	// absent — absence of evidence is not a zero.
+	classes := PositionClasses  // single source of truth (helpers.go)
+	motifs := make([]string, 0, len(classes))
+	supports := make([]float64, 0, len(classes))
 
-	if n.totalWeight == 0 || freq/n.totalWeight < MinProfileSupport {
-		return  // regularity too rare: this does not constitute knowledge
+	for _, class := range classes {
+		motif, freq := argMaxInClass(n.motifFreq, class)
+
+		if motif == "" || freq/n.totalWeight < MinProfileSupport {
+			continue  // this class has no regularity worth knowledge
+		}
+
+		motifs = append(motifs, motif)
+		supports = append(supports, freq/n.totalWeight)
 	}
 
-	// The profile is the MOTIF (form + observed position), not a name.
-	n.spec.Profile = best  // e.g., "en@finale"
-	n.profileFilter = filterOnMotif(best)
+	if len(motifs) == 0 {
+		return  // no class above the threshold: honest silence
+	}
+
+	// The profile is the SET OF MOTIFS (form + observed position), not
+	// a name. The conjecture's evidence is the MEAN of its members'
+	// supports — the set is as strong as its average regularity,
+	// computed ONCE here (recomputing at harvest would drift if more
+	// samples arrive between Consolidate and the GetGenome snapshot).
+	n.spec.Profile = strings.Join(motifs, "|")
+	n.profileFilter = filterOnMotif(n.spec.Profile)
+
+	n.consolidatedSupport = 0
+	for _, s := range supports {
+		n.consolidatedSupport += s
+	}
+	n.consolidatedSupport /= float64(len(supports))
+
+	// Knowledge birth: the consolidation of a profile label is the
+	// nucleus's only "learning" milestone. It is deliberately NOT
+	// logged on the console anymore: each zone hosts SEVERAL cells,
+	// each with its own nucleus perceiving the same filtered world —
+	// every birth line would repeat near-identically once per cell.
+	// The knowledge remains fully observable through the pool export
+	// (profiles per zone, per generation) and the end-of-run audit of
+	// emerging forms. Console silence, data honesty.
+}
+
+// Refine updates the specialization data of the nucleus IN PLACE,
+// WITHOUT touching the accumulated learning (samples, motifFreq,
+// consolidated profile). A refinement command (DifferentiationSignal
+// from the morphological discovery) changes the FILTER, not the
+// MEMORY: re-grafting a fresh nucleus on every refinement would reset
+// the plastic learning at each generation and starve the consolidation
+// thresholds forever — the tissue would observe endlessly and never
+// know anything.
+func (n *NucleusGrammatical) Refine(spec ZoneSpec) {
+	// THE TWO VOCABULARIES ARE NOW TWO FIELDS (v1.3.1). The command
+	// gloss (a category name from the host's morphological discovery)
+	// goes to n.gloss and drives the filter; the CONSOLIDATED MOTIF
+	// LABEL ("go@initial|ld@medial|en@final" — proposed by perception
+	// itself) stays in spec.Profile and remains what the harvest
+	// exports. The former single-field design let each refinement
+	// gloss overwrite the learned form: the audit read the host's
+	// category name where the tissue actually knew the motif.
+	n.gloss = spec.Profile
+	spec.Profile = n.spec.Profile  // the learned label is not negotiable
+
+	n.spec = spec
+
+	// The terminal alphabet may have changed with the new spec (BNF
+	// evolution): invalidate the receptor cache — it will be rebuilt
+	// from the fresh Terminals at the next observation.
+	n.terminalSet = nil
+	n.perceptive = false
+
+	switch {
+	case n.gloss != "":
+		n.profileFilter = filterOnMotif(n.gloss)
+	case n.spec.Profile != "":
+		n.profileFilter = filterOnMotif(n.spec.Profile)
+	default:
+		n.profileFilter = filterOnTerminals(spec)
+	}
 }
 
 // LearnedProfile: acquired knowledge — a profile and a conjecture.
 func (n *NucleusGrammatical) LearnedProfile() (string, float64) {
-	return n.spec.Profile, n.support()
-}
-
-// support returns the weighted relative frequency within the observed 
-// corpus.
-func (n *NucleusGrammatical) support() float64 {
-
-	if n.totalWeight == 0 {
-		return 0
-	}
-
-	_, w := argMax(n.motifFreq)
-	return w / n.totalWeight
+	return n.spec.Profile, n.consolidatedSupport
 }

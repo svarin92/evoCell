@@ -6,6 +6,8 @@ package main
 import (
 	"fmt"
 	"os"
+	"strconv"
+	"strings"
 
 	"github.com/alecthomas/kong"
 
@@ -40,7 +42,39 @@ var CLI struct {
 	Target string `short:"t" default:"golden" help:"Target phenotype."`
 	Tissue string `short:"c" enum:"off,at-start,rescue" default:"at-start" help:"Tissue regime."`
 	RescueAt int `default:"20" help:"Generation at which the rescue hook is grafted."`
+	World string `short:"w" default:"world.txt" help:"World corpus file: one 'word [weight]' per line (streamed to the plastic nuclei)."`
 	Out string `short:"o" default:"." help:"Output directory for tissue.dot and pool.csv."`
+}
+
+// readWorld loads the world corpus file: one "word [weight]" per line.
+// '#' lines and empty lines are ignored. A missing or unreadable file is not
+// fatal: a warning is printed and the tissue simply runs without a world
+// (visible in the render — no plastic profiles will emerge).
+func readWorld(path string) ([]string, map[string]float64) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "warning: world corpus %q unavailable: %v\n", path, err)
+		return nil, nil
+	}
+
+	corpus := make([]string, 0)
+	freq := make(map[string]float64)
+
+	for _, line := range strings.Split(string(data), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		fields := strings.Fields(line)
+		word := fields[0]
+		corpus = append(corpus, word)
+		if len(fields) > 1 {
+			if w, err := strconv.ParseFloat(fields[1], 64); err == nil {
+				freq[word] = w
+			}
+		}
+	}
+	return corpus, freq
 }
 
 func main() {
@@ -83,6 +117,10 @@ func main() {
 			Annealing: config.LinearAnnealing(0.9, 0.05),
 		},
 
+		// The codon alphabet: mirrors evoGo's CODONS_SIZE (the host owns
+		// the correspondence — evocell stays agnostic). Point mutations
+		// draw in [0, 127); zero or negative would disable them.
+		CodonCeiling: 127,
 	}
 
 	// The Tissue and Pool Observer.
@@ -93,6 +131,20 @@ func main() {
 	// The hook: the ONLY hybridization line. It attaches to the Genomizer
 	// OF the population (nil-safe pass-through on the evoGo side).
 	hook := evogo.NewHook(cfg, obs)
+
+	// The world's corpus: the environment of the cells — a declension of
+	// words around "golden" (-en adjectives and their kin). Streamed BEFORE
+	// the search: the hook buffers the samples until the tissue is seeded
+	// (nil-safe), then diffuses them like a morphogen gradient, so the
+	// plastic nuclei can extract regularities (the -en endings) from the
+	// very first generation. ⚠ This is the WORLD, never the TARGET: the
+	// evaluator's goal never transits through this channel.
+	if CLI.Tissue != "off" {
+		corpus, freq := readWorld(CLI.World)
+		if len(corpus) > 0 {
+			hook.StreamWorld(corpus, freq)
+		}
+	}
 
 	var opts []ge.SearchOption
 
@@ -124,6 +176,21 @@ func main() {
 
 	// Cellular renderer.
 	_ = obs.ExportTissue(CLI.Out + "/tissue.dot")     // zones, cells, HGT
-	_ = obs.ExportPoolMetrics(CLI.Out + "/pool.csv")  // pool enrichment
+	_ = obs.ExportPoolMetrics(CLI.Out + "/pool.csv")  // pool enrichment + emerging forms
 	fmt.Printf("Best individual: %s\n", bestEver)
+
+	// PRE-WIRING AUDIT: the emerging forms of the run — the acquired-
+	// immunity candidates (the future "repair enzymes" of evoGo),
+	// read with their evidence BEFORE any correction circuit consumes
+	// them. Empty list = honest silence: no form reached the support
+	// threshold, nothing must be wired.
+	if forms := obs.EmergingForms(); len(forms) > 0 {
+		fmt.Println("Emerging forms (zone, form, support, last seen at gen):")
+		for _, f := range forms {
+			fmt.Printf("  %-10s %-14s support=%.4f  (gen %d)\n",
+				f.Zone, f.Profile, f.Support, f.Gen)
+		}
+	} else {
+		fmt.Println("Emerging forms: none (honest silence — no profile consolidated this run)")
+	}
 }

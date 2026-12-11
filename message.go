@@ -115,6 +115,11 @@ type PorosityUpdate struct {
 // zone specification — never the intention that motivates it.
 type DifferentiationSignal struct {
 
+	// Generation at which the host issued the re-graft: lets the
+	// Observer correlate a differentiation command with the tick that
+	// received it (same traceability as TickView and TransferView).
+	Gen int
+
 	// The zone as read from the BNF symbol table CURRENT (non-terminal 
 	// + terminals + profile).
 	Spec ZoneSpec
@@ -135,7 +140,7 @@ type GenomeSnapshot struct {
 
 	// Consolidated knowledge of the plastic core at the time of harvest
 	// (extension of the perceptual channel) — empty if not consolidated.
-	Profile string   // emerging profile of the zone (e.g., suffix: "en")
+	Profile string   // emerging motifs of the zone (e.g., "en@final")
 	Support float64  // relative prominence of the profile
 }
 

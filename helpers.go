@@ -3,11 +3,53 @@
 // See the LICENSE file for details.
 package evocell
 
-import "strconv"  // signature : FormatUint base 36
+import (
+	"strconv"  // signature : FormatUint base 36
+	"strings"   // argMaxInClass: position-class suffix matching
+)
+
+// PositionClasses is the SINGLE SOURCE OF TRUTH of the position
+// taxonomy — the ordinal geometry of any sequence-representable world.
+//
+// COMPLETENESS (by construction): the three classes form a PARTITION
+// of the positions of any sample, whatever the world's nature:
+//   - textual    : characters of a string ("golden" → g/o initial...);
+//   - numeric    : digits of a number ("12345" is a digit sequence);
+//   - ontological: symbols of a derivation path (evoGo's production
+//                  histories are symbol sequences);
+//   - vectorial  : coordinates of a vector, in reading order.
+// Every position of a finite sequence is initial, medial or final —
+// nothing else exists in the ordinal geometry, so the taxonomy is
+// complete for any world whose samples are sequences. Worlds with a
+// DIFFERENT geometry (periodic/circular, tree-shaped, continuous)
+// would require NEW classes — they are added HERE, and only here:
+// allNGrams labels, Consolidate proposes, the audit reads, nobody
+// else hard-codes a class name.
+//
+// PROTOCOL: class names are in ENGLISH, like the grammar's forms —
+// they are data shared across the module boundary (profiles travel in
+// GeneFragment.Profile), not internal comments.
+var PositionClasses = []string{"initial", "medial", "final"}
+
+// positionClass returns the position class of index i in a sample of
+// nRunes of size `size` (the ordinal partition above). Pure function,
+// derived from PositionClasses' contract.
+func positionClass(i, end, size int) string {
+	
+	switch i {
+	case 0:
+		return "initial"
+	case end - size:
+		return "final"
+	default:
+		return "medial"
+	}
+	
+}
 
 // allNGrams generates all n-grams of size `size` extracted from the string 
-// `s`. Each n-gram is labeled with its position class ("initial", "medial",
-// or "final") in the format "ngram@class".
+// `s`. Each n-gram is labeled with its position class (cf. PositionClasses)
+// in the format "ngram@class".
 //
 // Design note: the observation is neutral, with no position being favored 
 // a priori.
@@ -15,16 +57,7 @@ func allNGrams(s string, size int) []string {
 	motifs := make([]string, 0, len(s))
 
 	for i := 0; i+size <= len(s); i++ {
-		class := "médiane"
-
-		switch i {
-		case 0:
-			class = "initiale"
-		case len(s) - size:
-			class = "finale"
-		}
-
-		motifs = append(motifs, s[i:i+size]+"@"+class)
+		motifs = append(motifs, s[i:i+size]+"@"+positionClass(i, len(s), size))
 	}
 
 	return motifs
@@ -66,22 +99,32 @@ func BestFragmentOf(fragments []GeneFragment) GeneFragment {
 //
 // This function ensures an exact resolution between codons and terminals
 // during integration.
+//
+// v0.1.0 - HONEST PASS-THROUGH: the predicate accepts everything for now.
+// Real filtering depends on the profiled kernels (v0.2.0). The motif
+// parameter is deliberately kept: it IS the future contract, and the
+// signature is the design. The body will catch up.
 func filterOnMotif(motif string) func(GeneFragment) bool {
 	return func(f GeneFragment) bool { return true }
 }
 
 //  --- Heuristic helpers —--
 
-// argMax returns the dominant candidate.
-func argMax(m map[string]float64) (string, float64) {
+// argMaxInClass returns the dominant candidate among the motifs of ONE
+// position class (e.g. all keys "xx@final"). Deterministic: ties are
+// broken by lexicographic key order, so a re-run of the same corpus
+// proposes the same profile. Empty class → ("", 0): absence of
+// evidence, never a fabricated winner.
+func argMaxInClass(m map[string]float64, class string) (string, float64) {
 	best, w := "", 0.0
 
 	for k, v := range m {
-
-		if v > w {
+		if !strings.HasSuffix(k, "@"+class) {
+			continue
+		}
+		if v > w || (v == w && best != "" && k < best) {
 			best, w = k, v
 		}
-
 	}
 
 	return best, w

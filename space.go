@@ -17,9 +17,18 @@ type Space struct {
 	avg float64  // average tissue fitness (updated each generation)
 }
 
-// AverageFitness exposes the average fitness of the tissue (used by the 
-// immune system).
+// AverageFitness exposes the average fitness of the tissue (used by the
+// immune system). Reflects the LAST completed harvest — the immune
+// Screen compares incoming donors against the tissue's current level,
+// not against zero.
 func (s *Space) AverageFitness() float64 { return s.avg }
+
+// SetAverage updates the tissue's reference fitness. Called by the Tissue
+// at each harvest: the average of the collected snapshots becomes the
+// selection threshold of the next immune screenings. The first generation
+// screens against zero (avg = 0 by default): everything at least neutral
+// passes — the honest bootstrap.
+func (s *Space) SetAverage(avg float64) { s.avg = avg }
 
 // Broadcast disseminates a generic message to all membranes (relaying signals 
 // from the outside world: DifferentiationSignal; cf. plasticity).
@@ -57,7 +66,19 @@ func (s *Space) PorosityAt(gen int) float64 {
 }
 
 func (s *Space) Register(mbx actor.Mailbox[IMessage]) {
-	s.membranes = append(s.membranes, mbx) 
+	s.membranes = append(s.membranes, mbx)
+}
+
+// SendTo addresses ONE cell's membrane through the registry: the
+// membranes are registered in cell order (CellID i → membranes[i]),
+// which is what makes TARGETED zoning possible — an initial
+// DifferentiationSignal must reach one cell, not all of them
+// (a broadcast would re-graft every nucleus with the same zone).
+func (s *Space) SendTo(id CellID, msg IMessage) bool {
+	if int(id) < 0 || int(id) >= len(s.membranes) {
+		return false // unknown cell: honest silence, no panic
+	}
+	return s.membranes[id].Send(actor.ContextStarted(), msg) == nil
 }
 
 // SetPorosity updates the porosity of all the tissue's membranes (called 

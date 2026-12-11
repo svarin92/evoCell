@@ -30,10 +30,14 @@ type Tissue struct {
 	immune      *ImmuneSystem
 	combined    actor.Actor
 
-	// The "metabolism" mailboxes (cell ↔ membrane), retained so that 
-	// the tissue can trigger Tick and GetGenome FROM the non-actor world 
+	// The "metabolism" mailboxes (cell ↔ membrane), retained so that
+	// the tissue can trigger Tick and GetGenome FROM the non-actor world
 	// (the evoGo hook is not an actor).
-	metabolisms []actor.Mailbox[IMessage]  // to communicate with the cells
+	metabolisms []actor.Mailbox[IMessage]  // the CELLS' inboxes (one each)
+
+	// The membranes' own metabolism inboxes — Tick also reaches them
+	// (porosity update), keeping the membrane's Tick case honest.
+	membraneMails []actor.Mailbox[IMessage]
 
 	// The organs assembled by the tissue (one for each non-terminal parent 
 	// in the BNF) — these are lightweight objects, not actors.
@@ -66,6 +70,30 @@ func (t *Tissue) Broadcast(msg IMessage) {
 	t.space.Broadcast(actor.ContextStarted(), msg)
 }
 
+// SendToZone targets ONLY the cells of one grammatical zone — the
+// tool of re-graft commands (pushDifferentiation). A refinement
+// command is ZONAL by nature: broadcasting it to the whole tissue
+// would re-graft every cell of a foreign zone (memory reset of the
+// plastic learning) and scramble the specialization map. The zone
+// registry (zoneOf) is the addressing authority. Returns the number
+// of cells reached (0 = no cell in this zone: honest silence).
+func (t *Tissue) SendToZone(nonTerminal string, msg IMessage) int {
+	sent := 0
+	for id, zone := range t.zoneOf {
+		if zone == nonTerminal && t.space.SendTo(id, msg) {
+			sent++
+		}
+	}
+	return sent
+}
+
+// SendTo addresses ONE cell through the Space registry: the hook's
+// initial zoning uses it — each cell receives its own zone's
+// DifferentiationSignal (cf. SendTo on Space).
+func (t *Tissue) SendTo(id CellID, msg IMessage) bool {
+	return t.space.SendTo(id, msg)
+}
+
 // Harvest collects the genetic snapshots of cells after generation. 
 // Asynchronous request-reply harvesting: for each cell, a temporary 
 // response mailbox receives the GenomeSnapshot. Returns the available 
@@ -96,10 +124,21 @@ func (t *Tissue) Harvest() []GeneFragment {
 				mu.Lock()
 
 				// A live snapshot becomes a fragment available in the pool.
+				// The nucleus's CONSOLIDATED knowledge travels with the
+				// harvest (v1.3.1): the plastic profile and its evidence
+				// were computed in the snapshot (GetGenome → LearnedProfile)
+				// and MUST reach the Observer — dropping them here starved
+				// the emerging-forms audit while the nuclei were in fact
+				// learning (pool.csv stayed silent for a knowledge that
+				// existed). It is by the harvest that plasticity becomes
+				// exportable knowledge (LearnedProfiles), without ever
+				// reading a living nucleus from the outside.
 				fragments = append(fragments, GeneFragment{
-					From: id, 
+					From: id,
 					Codons: snap.Codons,
 					Fitness: snap.Fitness,
+					Profile: snap.Profile,
+					Support: snap.Support,
 				})
 
 				mu.Unlock()
@@ -116,6 +155,21 @@ func (t *Tissue) Harvest() []GeneFragment {
 
 	wg.Wait()
 
+	// Collective statistics: the average fitness of the collected
+	// snapshots becomes the tissue's reference (s.avg), i.e. the
+	// selection threshold of the next immune screenings. Empty
+	// harvest keeps the previous reference (honest silence — a
+	// dead generation must not reset the standard to zero).
+	if len(fragments) > 0 {
+		sum := 0.0
+
+		for _, f := range fragments {
+			sum += f.Fitness
+		}
+
+		t.space.SetAverage(sum / float64(len(fragments)))
+	}
+
 	return fragments
 }
 
@@ -128,8 +182,8 @@ func (t *Tissue) HarvestByOrgan() map[string][]GeneFragment {
 	for _, organ := range t.organs {
 
 		if organ.Coherence() < 0.5 {
-			continue  // organe disharmonique : on ne livre pas un
-					  // assemblage qu'un Validate rejetterait
+			continue  // disharmonious organ: no delivery of an
+					  // assembly that Validate would reject
 		}
 
 		perZone := t.HarvestByZone()
@@ -145,8 +199,8 @@ func (t *Tissue) HarvestByOrgan() map[string][]GeneFragment {
 
 		if organ.Validate(fragments) {
 			
-			// L'assemblage validé devient un fragment d'organe :
-			// concaténation ordonnée des contributions des zones.
+			// The validated assembly becomes an organ fragment:
+			// the ordered concatenation of the zones' contributions.
 			organs[organ.NonTerminal()] = assemble(fragments, organ.zones)
 
 		}
@@ -237,6 +291,13 @@ func (t *Tissue) Tick(gen int) {
 		//    mutation).
 		_ = met.Send(ctx, tick)  // ErrMailboxStopped ignored: dead cell
 
+	}
+
+	// 1b. The membrane's own inbox receives the same clock: its Tick
+	// case updates the porosity directly (the PorosityUpdate fan-out
+	// remains as well — two redundant but consistent paths).
+	for _, mbx := range t.membraneMails {
+		_ = mbx.Send(ctx, tick)
 	}
 
 	// 2. The membrane updates its porosity via its ecosystem channel:

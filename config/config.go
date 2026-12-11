@@ -61,4 +61,11 @@ type Config struct {
 	// Seed for random number generators (immunity, membranes) —
 	// injected to ensure reproducible and testable runs.
 	Seed int64
+
+	// Codon ceiling: the exclusive upper bound of the codon values
+	// domain, [0, CodonCeiling). The HOST sets it (it mirrors the
+	// genetic engine's codon alphabet — e.g. evoGo's CODONS_SIZE);
+	// evocell stays agnostic. Zero or negative disables point
+	// mutations (honest silence).
+	CodonCeiling int
 }
