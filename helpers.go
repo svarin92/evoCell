@@ -31,6 +31,14 @@ import (
 // GeneFragment.Profile), not internal comments.
 var PositionClasses = []string{"initial", "medial", "final"}
 
+// MaxMotifSpan is the CEILING of motif granularity: the nucleus
+// accumulates the n-grams of every span from 1 to MaxMotifSpan, and
+// Consolidate prefers the LONGEST span that keeps its evidence (cf.
+// nucleus_grammatical.go). It bounds the combinatorial cost of
+// observation: for a sample of L runes, at most L*MaxMotifSpan
+// n-grams are weighed, whatever the world.
+const MaxMotifSpan = 3
+
 // positionClass returns the position class of index i in a sample of
 // nRunes of size `size` (the ordinal partition above). Pure function,
 // derived from PositionClasses' contract.
@@ -93,33 +101,74 @@ func BestFragmentOf(fragments []GeneFragment) GeneFragment {
 	return best
 }
 
-// filterOnMotif returns an absorption predicate that filters gene fragments
-// (GeneFragment) whose content matches the consolidated motif (the n-gram 
-// observed at that position).
+// filterOnMotif returns the PERCEPTUAL ALIGNMENT absorption predicate
+// (v0.2.0 step 4 — the v0.1.0 honest pass-through becomes real).
 //
-// This function ensures an exact resolution between codons and terminals
-// during integration.
+// The fragment carries only CODONS: resolving them to terminals is the
+// HOST's competence, so a strict "content" filter here would be a lie.
+// What CAN be compared honestly is the LINEAGE OF KNOWLEDGE: a
+// collection fragment (Profile non-empty — the harvest snapshot of a
+// learning cell) is absorbed only if it shares at least one motif
+// with the receiving nucleus's consolidated profile. Same motif, same
+// specialization direction — the fragment speaks the receiving zone's
+// language. HGT fragments (Profile empty: horizontal transfer carries
+// MATTER, not knowledge) are an honest pass-through: no knowledge, no
+// alignment criterion, no discrimination license.
 //
-// v0.1.0 - HONEST PASS-THROUGH: the predicate accepts everything for now.
-// Real filtering depends on the profiled kernels (v0.2.0). The motif
-// parameter is deliberately kept: it IS the future contract, and the
-// signature is the design. The body will catch up.
+// A zone with NO consolidated knowledge (empty motif) has no basis to
+// discriminate either: everything passes (perceiving everything is the
+// honest default of a zone that has not yet learned).
 func filterOnMotif(motif string) func(GeneFragment) bool {
-	return func(f GeneFragment) bool { return true }
+
+	own := make(map[string]bool)
+
+	for _, m := range strings.Split(motif, "|") {
+		if m != "" {
+			own[m] = true
+		}
+	}
+
+	if len(own) == 0 {
+		return func(GeneFragment) bool { return true } // nothing learned: no license to refuse
+	}
+
+	return func(f GeneFragment) bool {
+
+		if f.Profile == "" {
+			return true // HGT fragment: matter without knowledge passes
+		}
+
+		for _, m := range strings.Split(f.Profile, "|") {
+			if own[m] {
+				return true // shared motif: same knowledge lineage
+			}
+		}
+
+		return false // different lineage: not this zone's language
+	}
 }
 
 //  --- Heuristic helpers —--
 
 // argMaxInClass returns the dominant candidate among the motifs of ONE
-// position class (e.g. all keys "xx@final"). Deterministic: ties are
-// broken by lexicographic key order, so a re-run of the same corpus
-// proposes the same profile. Empty class → ("", 0): absence of
-// evidence, never a fabricated winner.
-func argMaxInClass(m map[string]float64, class string) (string, float64) {
+// position class (e.g. all keys "xx@final") and ONE span (the length in
+// runes of the motif's sequence — DYNAMIC GRANULARITY, v0.2.0: the map
+// mixes spans 1..MaxMotifSpan and the caller probes them separately,
+// longest first). Deterministic: ties are broken by lexicographic key
+// order, so a re-run of the same corpus proposes the same profile.
+// Empty class → ("", 0): absence of evidence, never a fabricated winner.
+func argMaxInClass(m map[string]float64, class string, span int) (string, float64) {
 	best, w := "", 0.0
 
 	for k, v := range m {
 		if !strings.HasSuffix(k, "@"+class) {
+			continue
+		}
+		// key "seq@class": keep only the sequences of THIS span, so
+		// that a long motif and its shadow (the short n-grams it
+		// contains) never compete within the same election.
+		seq, _, _ := strings.Cut(k, "@")
+		if len([]rune(seq)) != span {
 			continue
 		}
 		if v > w || (v == w && best != "" && k < best) {

@@ -30,6 +30,14 @@ func NewDifferentiationFactory() DifferentiationFactory {
 	return func(spec ZoneSpec) INucleus { return NewNucleusGrammatical(spec) }
 }
 
+// NewDifferentiationFactoryWithMaxSpan returns a nucleus factory with a
+// host-injected observation ceiling (validation at variable n: -n 1,
+// -n 2, -n 3 — the emergence must follow the world, never the compiled
+// constant). span < 1 falls back to the compiled MaxMotifSpan.
+func NewDifferentiationFactoryWithMaxSpan(span int) DifferentiationFactory {
+	return func(spec ZoneSpec) INucleus { return NewNucleusGrammaticalWithSpan(spec, span) }
+}
+
 func NewImmune(seed int64) *ImmuneSystem {
 	return &ImmuneSystem{
 		failedPatterns: make(map[string]float64),
@@ -53,10 +61,13 @@ func NewMembrane(self CellID, space *Space, immune *ImmuneSystem, seed int64, ce
 // NewNucleusFor is the mandatory generic factory for any differentiation based on 
 // specialization.
 func NewNucleusFor(spec ZoneSpec) INucleus {
-	return &NucleusGrammatical{
-		spec: spec,
-		profileFilter: filterOnTerminals(spec),
-	}
+	// Route through the constructor: the learning maps must be
+	// initialized (Observe/Consolidate write to them), and the span
+	// ceiling must default to MaxMotifSpan — a struct literal would
+	// leave a zero ceiling (no observation at all).
+	n := NewNucleusGrammatical(spec)
+	n.profileFilter = filterOnTerminals(spec)
+	return n
 }
 
 // NewOrgan assembles the organ based on the BNF: the parent non-terminal 

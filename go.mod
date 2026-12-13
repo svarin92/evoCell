@@ -2,16 +2,17 @@ module github.com/svarin92/evoCell
 
 go 1.27.1
 
-// TEMPORARY local replace (debug of CorrectByAcquiredProfile, v1.4.0):
-// resolved evoGo from the sibling local checkout. Now COMMENTED OUT
-// for the v1.4.0 freeze: after pushing evoGo v1.3.1 + v1.4.0, run
-// `go mod tidy` to pin the published version. Re-enable (uncomment)
-// only for local-debug iterations on evoGo itself.
+// LOCAL replace (v0.2.0 closure, Dec 2026): evoGo is resolved from the
+// sibling local checkout so the v1.4.7 contracts
+// (IAcquiredImmunityReporter, ICellularFragmentSource) are picked up
+// live. PUSH SEQUENCE: evoGo v1.4.7 must be tagged and published FIRST;
+// then REMOVE this replace and run `go mod tidy` before pushing evoCell
+// v0.2.0.
 // replace github.com/svarin92/evoGo => ../evoGo
 
 require (
 	github.com/alecthomas/kong v1.16.1
-	github.com/svarin92/evoGo v1.4.0
+	github.com/svarin92/evoGo v1.4.7
 	github.com/vladopajic/go-actor v1.2.0
 )
 

@@ -70,9 +70,26 @@ type IPlasticNucleus interface {
 	Observe(sample WorldSample)
 
 	// Consolidate - phase 2, proposed after each 'Observe' (consolidation
-	// is a consequence of perception, not a tissue-level event—in the sense 
-	// that the core proposes as soon as thresholds are crossed, without the 
-	// 'Tick' needing to be aware of it from the inside). If a pattern exceeds 
+	// is a consequence of perception, not a tissue-level event—in the sense
+	// that the core proposes as soon as thresholds are crossed, without the
+	// 'Tick' needing to be aware of it from the inside). If a pattern exceeds
 	// the thresholds, it becomes the profile for that zone.
 	Consolidate()
+}
+
+// IToxicNucleus: the plastic nucleus that also reports its REVOKED
+// promises — the motifs withdrawn from the export by the toxicity
+// memory (v0.2.0 step 3). The withdrawal is already visible as an
+// absence in LearnedProfile; this contract makes it visible as a
+// PRESENCE (a zone whose repair guidance failed three times in a row
+// is knowledge too, and the host's rendering deserves it). Optional
+// by design: a nucleus without a toxicity memory simply has nothing
+// to declare — the cell type-asserts and moves on.
+type IToxicNucleus interface {
+
+	// ToxicMotifs returns the "seq@class" motifs whose repair promise
+	// is currently revoked (failure streak at the toxicity threshold),
+	// in deterministic (sorted) order. The perception stays intact:
+	// only the promise is broken.
+	ToxicMotifs() []string
 }

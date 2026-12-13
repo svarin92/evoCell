@@ -1,11 +1,11 @@
 digraph tissue {
   rankdir=LR;
   node [shape=box, style="rounded,filled", fillcolor=lightgray];
-  "consonant" [label="consonant\nfragments: 8\ndiversity: 8\navg donor: 1.000\nprofile: ld@medial (0.34)"];
-  "grammar" [label="grammar\nfragments: 7\ndiversity: 7\navg donor: 1.000\nprofile: go@initial|de@medial|en@final (0.55)"];
-  "letter" [label="letter\nfragments: 7\ndiversity: 7\navg donor: 1.000\nprofile: go@initial|de@medial|en@final (0.55)"];
+  "consonant" [label="consonant\nfragments: 8\ndiversity: 8\navg donor: 1.000\nprofile: g@initial|ld@medial|n@final (0.51)"];
+  "grammar" [label="grammar\nfragments: 7\ndiversity: 7\navg donor: 1.000\nprofile: gol@initial|lde@medial|den@final (0.36)"];
+  "letter" [label="letter\nfragments: 7\ndiversity: 7\navg donor: 1.000\nprofile: gol@initial|lde@medial|den@final (0.36)"];
   "space" [label="space\nfragments: 7\ndiversity: 7\navg donor: 1.000"];
-  "string" [label="string\nfragments: 7\ndiversity: 7\navg donor: 1.000\nprofile: go@initial|de@medial|en@final (0.55)"];
-  "string_tail" [label="string_tail\nfragments: 7\ndiversity: 7\navg donor: 1.000\nprofile: go@initial|de@medial|en@final (0.55)"];
+  "string" [label="string\nfragments: 7\ndiversity: 7\navg donor: 1.000\nprofile: gol@initial|lde@medial|den@final (0.36)"];
+  "string_tail" [label="string_tail\nfragments: 7\ndiversity: 7\navg donor: 1.000\nprofile: gol@initial|lde@medial|den@final (0.36)"];
   "vowel" [label="vowel\nfragments: 7\ndiversity: 7\navg donor: 1.000\nprofile: oo@medial (0.18)"];
 }

@@ -140,6 +140,15 @@ func (m *Membrane) handleTissue(ctx actor.Context, msg IMessage) {
 		// morphological statistics signify for ITS own zone.
 		m.cellMbx.Send(ctx, v)
 
+	case FailureReportMsg:
+
+		// TOXICITY FEEDBACK (v0.2.0 step 3) — the verdict of an attempted
+		// acquired repair, delivered by the hook. The membrane is not a
+		// judge of its cell's knowledge: it relays the report, the
+		// nucleus keeps the score. Same gateway rule as perception —
+		// the outside world never speaks to the nucleus directly.
+		m.cellMbx.Send(ctx, v)
+
 	}
 
 }

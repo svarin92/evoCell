@@ -68,4 +68,11 @@ type Config struct {
 	// evocell stays agnostic. Zero or negative disables point
 	// mutations (honest silence).
 	CodonCeiling int
+
+	// Motif span ceiling: the maximum n of the n-grams the plastic
+	// nuclei observe (dynamic granularity observes every span from
+	// 1 to this ceiling). The HOST sets it for validation runs at
+	// variable granularity (-n 1, -n 2, -n 3); zero or negative
+	// falls back to the compiled default (evocell.MaxMotifSpan).
+	MaxMotifSpan int
 }

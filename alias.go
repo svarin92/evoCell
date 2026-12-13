@@ -19,6 +19,9 @@ type (
 	IOrgan          = interfaces.IOrgan
 	IPlasticNucleus = interfaces.IPlasticNucleus
 
+	// v0.2.0 step 5: optional toxicity declaration (snapshot path).
+	IToxicNucleus = interfaces.IToxicNucleus
+
 	DifferentiationFactory = interfaces.DifferentiationFactory
 )
 

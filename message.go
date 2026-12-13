@@ -131,6 +131,19 @@ type WorldSampleMsg struct {
 	WorldSample  // the data (interface contract), embedded
 }
 
+// FailureReportMsg is the toxicity FEEDBACK of acquired immunity (v0.2.0
+// step 3): evoGo's corrector reports the verdict of an attempted repair,
+// PER (zone, motif) — never per candidate string. It travels the same
+// path as perception (hook → Space → membrane → cell → nucleus): the
+// membrane is the sole gateway, the nucleus the sole interpreter. Kept:
+// the repair strictly improved fitness (the motif is REDEEMED, its
+// failure streak resets); not kept: the candidate was restored — the
+// motif's promise of repair failed once more.
+type FailureReportMsg struct {
+	Motif string // the "seq@class" motif the candidate was diagnosed by
+	Kept  bool   // verdict of tryAcquiredCandidate (evoGo v1.4.1 reporter)
+}
+
 // v is a defensive copy of a cell's genetic material at the time of harvest
 // — the ecosystem never sees the living genome.
 type GenomeSnapshot struct {
@@ -142,6 +155,13 @@ type GenomeSnapshot struct {
 	// (extension of the perceptual channel) — empty if not consolidated.
 	Profile string   // emerging motifs of the zone (e.g., "en@final")
 	Support float64  // relative prominence of the profile
+
+	// v0.2.0 step 5: the REVOKED members of the same knowledge — the
+	// motifs withdrawn from the export by the toxicity memory. Their
+	// absence from Profile is already the behavioral truth; carrying
+	// them as a presence serves the rendering (healthy vs toxic
+	// split). Nil if the nucleus declares no toxicity.
+	Toxic []string // "seq@class" motifs at the toxicity threshold
 }
 
 func (GeneFragmentMsg) isMessage() {}
@@ -157,3 +177,4 @@ func (GetGenome) isMessage() {}
 func (PorosityUpdate) isMessage() {}
 func (DifferentiationSignal) isMessage() {}  // plasticity: Space → membrane → cell
 func (WorldSampleMsg) isMessage() {}  // perception: Space → membrane → cell
+func (FailureReportMsg) isMessage() {}  // toxicity feedback: Space → membrane → cell

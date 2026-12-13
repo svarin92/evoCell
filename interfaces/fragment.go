@@ -24,4 +24,9 @@ type GeneFragment struct {
 	// knowledge (LearnedProfiles).
 	Profile string   // emerging motifs of the zone (e.g., "go@initial|en@final")
 	Support float64  // relative evidence of the profile (heuristic)
+
+	// v0.2.0 step 5: the motifs REVOKED by the donor nucleus's toxicity
+	// memory (withdrawn from Profile). Present only on collection
+	// snapshots, like the profile itself. Nil: nothing revoked.
+	Toxic []string // "seq@class" motifs at the toxicity threshold
 }

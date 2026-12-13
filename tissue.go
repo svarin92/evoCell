@@ -6,6 +6,7 @@ package evocell
 // tissue.go - assemble the superorganism.
 
 import (
+	"sort"
 	"sync"
 	"time"
 
@@ -17,6 +18,11 @@ import (
 type ProfileView struct {
 	Profile string
 	Support float64
+
+	// v0.2.0 step 5: the union of the zone's REVOKED motifs (sorted,
+	// deduplicated) — the dark half of the same knowledge, rendered
+	// alongside the healthy profile.
+	Toxic []string
 }
 
 /* Tissue */
@@ -139,6 +145,7 @@ func (t *Tissue) Harvest() []GeneFragment {
 					Fitness: snap.Fitness,
 					Profile: snap.Profile,
 					Support: snap.Support,
+					Toxic:   snap.Toxic,
 				})
 
 				mu.Unlock()
@@ -245,7 +252,7 @@ func (t *Tissue) LearnedProfiles() map[string]ProfileView {
 
 	for _, frag := range t.Harvest() {
 
-		if frag.Profile == "" {
+		if frag.Profile == "" && len(frag.Toxic) == 0 {
 			continue
 		}
 
@@ -255,8 +262,45 @@ func (t *Tissue) LearnedProfiles() map[string]ProfileView {
 			zone = "unzoned"
 		}
 
-		out[zone] = ProfileView{Profile: frag.Profile, Support: frag.Support}
+		view := out[zone]
+
+		// Same knowledge lineage as the profile aggregation: the most
+		// supported consolidated profile wins the healthy half, and
+		// the toxic half is the UNION of the cells' revoked motifs
+		// (a promise revoked by one nucleus of the zone is knowledge
+		// of the zone — deduplicated, sorted for determinism).
+		if frag.Profile != "" && frag.Support > view.Support {
+			view.Profile = frag.Profile
+			view.Support = frag.Support
+		}
+
+		view.Toxic = unionMotifs(view.Toxic, frag.Toxic)
+		out[zone] = view
 	}
+
+	return out
+}
+
+// unionMotifs merges two "seq@class" slices into a sorted, deduplicated
+// union (deterministic aggregation across the zone's cells).
+func unionMotifs(a, b []string) []string {
+
+	if len(a) == 0 {
+		return b
+	}
+
+	seen := make(map[string]bool, len(a)+len(b))
+	out := make([]string, 0, len(a)+len(b))
+
+	for _, m := range append(append([]string(nil), a...), b...) {
+
+		if !seen[m] {
+			seen[m] = true
+			out = append(out, m)
+		}
+	}
+
+	sort.Strings(out)
 
 	return out
 }

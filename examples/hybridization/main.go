@@ -4,6 +4,7 @@
 package main
 
 import (
+	"bufio"
 	"fmt"
 	"os"
 	"strconv"
@@ -15,6 +16,7 @@ import (
 	"github.com/svarin92/evoGo/ge"
 	"github.com/svarin92/evoGo/grammar"
 	"github.com/svarin92/evoGo/operators"
+	"github.com/svarin92/evoGo/webui"
 
 	"github.com/svarin92/evoCell/config"
 	"github.com/svarin92/evoCell/evogo"
@@ -44,6 +46,9 @@ var CLI struct {
 	RescueAt int `default:"20" help:"Generation at which the rescue hook is grafted."`
 	World string `short:"w" default:"world.txt" help:"World corpus file: one 'word [weight]' per line (streamed to the plastic nuclei)."`
 	Out string `short:"o" default:"." help:"Output directory for tissue.dot and pool.csv."`
+	MaxSpan int `short:"n" default:"3" help:"Motif span ceiling (max n of the observed n-grams): 1..3 for variable-granularity validation."`
+	Web string `short:"p" default:"" help:"Web UI listen address (e.g. ':8080'). Empty: console only. Serves evoGo's webui (SSE + archived replay)."`
+	Export string `short:"e" default:"" help:"Export the run's complete event history to this JSON file (e.g. runs/webt/run.json). Requires -p: the hub lives in the web renderer."`
 }
 
 // readWorld loads the world corpus file: one "word [weight]" per line.
@@ -52,6 +57,7 @@ var CLI struct {
 // (visible in the render — no plastic profiles will emerge).
 func readWorld(path string) ([]string, map[string]float64) {
 	data, err := os.ReadFile(path)
+
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "warning: world corpus %q unavailable: %v\n", path, err)
 		return nil, nil
@@ -62,18 +68,25 @@ func readWorld(path string) ([]string, map[string]float64) {
 
 	for _, line := range strings.Split(string(data), "\n") {
 		line = strings.TrimSpace(line)
+
 		if line == "" || strings.HasPrefix(line, "#") {
 			continue
 		}
+
 		fields := strings.Fields(line)
 		word := fields[0]
 		corpus = append(corpus, word)
+
 		if len(fields) > 1 {
+
 			if w, err := strconv.ParseFloat(fields[1], 64); err == nil {
 				freq[word] = w
 			}
+
 		}
+
 	}
+
 	return corpus, freq
 }
 
@@ -121,6 +134,11 @@ func main() {
 		// the correspondence — evocell stays agnostic). Point mutations
 		// draw in [0, 127); zero or negative would disable them.
 		CodonCeiling: 127,
+
+		// Observation ceiling of dynamic granularity: -n 1..3 for
+		// variable-granularity validation (emergence must follow
+		// the world, never the compiled constant).
+		MaxMotifSpan: CLI.MaxSpan,
 	}
 
 	// The Tissue and Pool Observer.
@@ -141,25 +159,33 @@ func main() {
 	// evaluator's goal never transits through this channel.
 	if CLI.Tissue != "off" {
 		corpus, freq := readWorld(CLI.World)
+
 		if len(corpus) > 0 {
 			hook.StreamWorld(corpus, freq)
 		}
+
 	}
 
 	var opts []ge.SearchOption
 
 	switch CLI.Tissue {
 	case "at-start":
-		opts = append(opts, ge.WithHybridizationHook(hook))  // Hooked since Gen 1
-	
+		opts = append(opts, ge.WithHybridizationHook(hook))  // Hooked since Gen 1	
 	case "rescue":
 	
 		// The tissue only comes into play from RescueAt onwards.
 		opts = append(opts, ge.WithHybridizationHook(evogo.NewLazyHook(hook, CLI.RescueAt)))
 
 	case "off":
-		
+
 		// No hook: evoGo without membrane, baseline behavior.
+	}
+
+	// Optional web UI (evoGo's webui): -p ':8080' serves the SSE stream
+	// and the archived replay. The renderer carries the cellular
+	// fragments too (ICellularFragmentRenderer, asserted by the GE).
+	if CLI.Web != "" {
+		opts = append(opts, ge.WithRendererFor(webui.ServerRendererFor(CLI.Web)))
 	}
 
 	bestEver, err := ge.SearchLoop(
@@ -174,7 +200,14 @@ func main() {
 	)
 	ctx.FatalIfErrorf(err, "evolution failed: %v\n")
 
-	// Cellular renderer.
+	// Cellular renderer. The output directory is created first:
+	// os.Create does not build parent directories, and a -o runs/nX
+	// without it fails SILENTLY (the export errors are deliberately
+	// non-fatal below — but not at the price of losing the pool).
+	if err := os.MkdirAll(CLI.Out, 0o755); err != nil {
+		ctx.Fatalf("output directory %q: %v\n", CLI.Out, err)
+	}
+	
 	_ = obs.ExportTissue(CLI.Out + "/tissue.dot")     // zones, cells, HGT
 	_ = obs.ExportPoolMetrics(CLI.Out + "/pool.csv")  // pool enrichment + emerging forms
 	fmt.Printf("Best individual: %s\n", bestEver)
@@ -186,11 +219,42 @@ func main() {
 	// threshold, nothing must be wired.
 	if forms := obs.EmergingForms(); len(forms) > 0 {
 		fmt.Println("Emerging forms (zone, form, support, last seen at gen):")
+	
 		for _, f := range forms {
 			fmt.Printf("  %-10s %-14s support=%.4f  (gen %d)\n",
 				f.Zone, f.Profile, f.Support, f.Gen)
 		}
+	
 	} else {
 		fmt.Println("Emerging forms: none (honest silence — no profile consolidated this run)")
+	}
+
+	// Optional export of the run's complete history (the hub's replay
+	// buffer): ONE self-typed event stream — stats, immune (acquired
+	// included), cellular fragments, derivation, population. It only
+	// exists with -p (the hub lives in the web renderer): without a
+	// renderer there is no history and no hub — silence.
+	if CLI.Export != "" {
+		f, err := os.Create(CLI.Export)
+		ctx.FatalIfErrorf(err, "failed to create export file")
+	
+		if err := webui.ExportHistory(f); err != nil {
+			ctx.Fatalf("failed to export history: %v\n", err)
+		}
+	
+		if err := f.Close(); err != nil {
+			ctx.Fatalf("failed to close export file: %v\n", err)
+		}
+	
+		fmt.Printf("history of the run exported to %s\n", CLI.Export)
+	}
+
+	// Web UI hold: the webui server runs in a background goroutine and
+	// dies with the process — without this gate the browser loses the
+	// stream the moment the run completes. Console runs (-p empty) exit
+	// immediately, unchanged.
+	if CLI.Web != "" {
+		fmt.Printf("Web UI: http://localhost%s (press Enter to stop)\n", CLI.Web)
+		_, _ = bufio.NewReader(os.Stdin).ReadString('\n')
 	}
 }

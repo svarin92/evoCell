@@ -1,0 +1,10 @@
+# Run artifacts of the hybridization pilot (never the sources):
+# console captures, world-specific debug outputs, per-run pools.
+debug*.txt
+d.txt
+joined.txt
+runs/
+pool.csv
+tissue.dot
+best_ever.dot
+best_individual.dot

@@ -1,0 +1,32 @@
+# Toxic-motif probe world (evoCell v0.2.0 step 5 validation).^M
+#^M
+# Same contract as world.txt: this is the WORLD (vocabulary) — never^M
+# the TARGET. The goal ("golden", fixed by the evaluator) never transits^M
+# through this channel.^M
+#^M
+# Purpose: let a DORMANT-DOMINANT motif family ("gil-") outweigh the^M
+# honest "gol-" evidence in the corpus, so the acquired immunity tries^M
+# repairs guided by the wrong motif. When such a repair fails to improve^M
+# fitness (kept=false) three times in a row (ToxicThreshold=3), the^M
+# motif must be withdrawn from the exported LearnedProfile and return^M
+# either on remission (ToxicRemissionGens=3) or on the first success^M
+# (RegisterFailure redemption).^M
+#^M
+# Expected observations on this world:^M
+#   (a) a "gil@initial"-shaped motif vanishes from the profile column^M
+#       of pool.csv once its failure streak reaches 3;^M
+#   (b) the motif re-appears at remission expiry or first success;^M
+#   (c) stable zones (consonant, string_tail, space) keep their^M
+#       profiles and space keeps its honest silence;^M
+#   (d) ROUNDTRIP DRIFT stays bounded by the anti-regression guard.^M
+gilden 1.0^M
+gilded 0.9^M
+gild 0.8^M
+gilder 0.7^M
+gilding 0.6^M
+gildhall 0.5^M
+gold 0.3^M
+olden 0.4^M
+wooden 0.4^M
+silken 0.4^M
+leaden 0.4^M

@@ -68,11 +68,33 @@ func (c *Cell) DoWork(ctx actor.Context) actor.WorkerStatus {
 		case Tick:
 			c.mutationRate = c.baselineMutationRate()  // return to calm
 			c.mutate()
+
+			// Generation clock (v0.2.0 step 3): the plastic nucleus keeps
+			// its toxicity memory in GENERATIONS — a motif whose last
+			// verdict ages beyond the remission period is redeemed by
+			// time alone (no eternal blacklist). The cell passes the
+			// clock, never the intention.
+			if n, ok := c.nucleus.(interface{ OnGeneration(gen int) }); ok {
+				n.OnGeneration(v.Generation)
+			}
+
 		case AbsorbVerdict:
 
-			// Fragment validated by the immunity: transgenesis. 
+			// Fragment validated by the immunity: transgenesis.
 			// A segment of its genome is replaced by the fragment.
-			if v.Verdict.Accepted {
+			//
+			// v0.2.0 step 4 — DUAL FILTERING (the v0.1.0 comment above
+			// finally made true): the membrane's immune verdict is
+			// NECESSARY, not sufficient. The nucleus's specialization
+			// has the final word on its own zone's matter — perceptual
+			// alignment (a collection fragment shares the receiving
+			// zone's knowledge lineage) and toxic lineage (no motif of
+			// the fragment's profile is revoked here). A refusal here is
+			// a specialization event, not an immune one: the membrane
+			// already spoke; the nucleus speaks for its zone. A
+			// totipotent cell (nucleus nil) keeps integrating — no
+			// zone, no specialization to protect.
+			if v.Verdict.Accepted && (c.nucleus == nil || c.nucleus.CanAbsorb(v.Fragment)) {
 				c.integrate(v.Fragment)
 			}
 
@@ -109,6 +131,14 @@ func (c *Cell) DoWork(ctx actor.Context) actor.WorkerStatus {
 
 			if pn, ok := c.nucleus.(IPlasticNucleus); ok {
 				snap.Profile, snap.Support = pn.LearnedProfile()
+			}
+
+			// v0.2.0 step 5: the revoked promises travel with the
+			// same snapshot — the toxicity memory is knowledge too
+			// (optional contract: a nucleus without it declares
+			// nothing, the snapshot stays silent).
+			if tn, ok := c.nucleus.(IToxicNucleus); ok {
+				snap.Toxic = tn.ToxicMotifs()
 			}
 
 			v.Reply.Send(ctx, snap)
@@ -162,6 +192,21 @@ func (c *Cell) DoWork(ctx actor.Context) actor.WorkerStatus {
 				// proposal as soon as the thresholds are crossed — the 
 				// observer conjectures, never the supervisor.
 				pn.Consolidate()
+			}
+
+		case FailureReportMsg:
+
+			// TOXICITY FEEDBACK (v0.2.0 step 3): the verdict of an acquired
+			// repair attempt, relayed by the membrane. The cell does not
+			// score its own knowledge — it hands the report to the plastic
+			// nucleus, which keeps the per-motif failure streak (redemption
+			// on success, toxicity at the threshold, remission by time).
+			// The optional-interface assertion keeps the contract LOCAL:
+			// a nucleus without the method simply receives no feedback.
+			if n, ok := c.nucleus.(interface {
+				RegisterFailure(motif string, kept bool)
+			}); ok {
+				n.RegisterFailure(v.Motif, v.Kept)
 			}
 
 		}

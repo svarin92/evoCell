@@ -16,6 +16,12 @@ import (
 var _ IHybridizationHook = (*Hook)(nil)
 var _ IHybridizationBinder = (*Hook)(nil)
 var _ IAcquiredProfileSource = (*Hook)(nil)
+var _ IAcquiredImmunityReporter = (*Hook)(nil)
+var _ ICellularFragmentSource = (*Hook)(nil)
+var _ IHybridizationHook = (*LazyHook)(nil)
+var _ IAcquiredProfileSource = (*LazyHook)(nil)
+var _ IAcquiredImmunityReporter = (*LazyHook)(nil)
+var _ ICellularFragmentSource = (*LazyHook)(nil)
 
 /* Hook */
 
@@ -63,8 +69,15 @@ func (h *Hook) OnGenerationStart(gen int, pop []IIndividual) {
 	if h.tissue == nil {
 
 		// First generation: seed the tissue from the GE genomes.
+		// The differentiation factory honors the host's span ceiling
+		// (validation at variable n); absent or insane values fall
+		// back to the compiled MaxMotifSpan.
 		genomes := GenomesOf(pop)
-		h.tissue = evocell.NewTissue(h.cfg, genomes, evocell.NewDifferentiationFactory())
+		span := h.cfg.MaxMotifSpan
+		if span < 1 {
+			span = evocell.MaxMotifSpan
+		}
+		h.tissue = evocell.NewTissue(h.cfg, genomes, evocell.NewDifferentiationFactoryWithMaxSpan(span))
 		h.tissue.Start()
 
 		// Initial grammatical zoning: each cell is assigned to a zone
@@ -205,18 +218,69 @@ func (h *Hook) AcquiredProfiles() []AcquiredProfile {
 	out := make([]AcquiredProfile, 0, len(names))
 
 	for _, zone := range names {
+
+		v := views[zone]
+
+		if v.Profile == "" {
+			// v0.2.0 step 5: a zone whose every member is toxic (or
+			// which only declares revocations) proposes nothing to
+			// the corrector — the fragments channel carries the
+			// toxicity, the acquired channel stays silent.
+			continue
+		}
+
 		out = append(out, AcquiredProfile{
 			NonTerminal: zone,
-			Motifs:      views[zone].Profile,
-			Support:     views[zone].Support,
+			Motifs:      v.Profile,
+			Support:     v.Support,
 		})
 	}
 
 	return out
 }
 
-// OnGenerationEnd harvests the best fragments PER ZONE and reinject them into 
-// the GE population via GenomeCarrier.Deposit — Symptom-based medicine: each 
+// CellularFragments implements the optional ICellularFragmentSource
+// contract (evoGo v1.4.7): the zone-by-zone split of the tissue's
+// knowledge into HEALTHY motifs (the exported profile — the same data
+// AcquiredProfile carries) and TOXIC motifs (the promises revoked by
+// the toxicity memory). The host type-asserts this on the hook and
+// renders both halves; a hook without a toxicity memory simply has
+// an empty dark side. Actor-safe by construction: the data comes from
+// the same snapshot harvest as AcquiredProfiles.
+func (h *Hook) CellularFragments() []ZoneFragments {
+
+	if h.tissue == nil {
+		return nil // honest silence: no tissue, no knowledge
+	}
+
+	views := h.tissue.LearnedProfiles()
+
+	// Deterministic order (cf. AcquiredProfiles).
+	names := make([]string, 0, len(views))
+
+	for zone := range views {
+		names = append(names, zone)
+	}
+
+	sort.Strings(names)
+
+	out := make([]ZoneFragments, 0, len(names))
+
+	for _, zone := range names {
+		v := views[zone]
+		out = append(out, ZoneFragments{
+			NonTerminal: zone,
+			Healthy:     v.Profile,
+			Support:     v.Support,
+			Toxic:       v.Toxic,
+		})
+	}
+
+	return out
+}
+
+// OnGenerationEnd harvests the best fragments PER ZONE and reinject them into
+// the GE population via GenomeCarrier.Deposit — Symptom-based medicine: each
 // weak individual receives fragments from THEIR area of weakness, not from
 // all zones.
 func (h *Hook) OnGenerationEnd(gen int, pop []IIndividual) {
@@ -461,6 +525,26 @@ func (h *Hook) terminalsOf(nonTerminal string) []string {
 	return h.resolver.TerminalsOf(nonTerminal)
 }
 
+// ReportRepairOutcome implements the FEEDBACK contract of acquired
+// immunity (evoGo v1.4.1, IAcquiredImmunityReporter): evoGo's corrector
+// reports the verdict of every attempted repair, PER (zone, motif).
+// The hook ROUTES the verdict to the zone that learned the motif —
+// the toxicity memory belongs to the learner, and only the learner
+// (v0.2.0 step 3): the nucleus keeps the per-motif failure streak,
+// redeems on success, withdraws the motif from its export at the
+// threshold, and remits by time. A verdict for a zone with no cell is
+// an honest silence (SendToZone returns 0): nobody learned that motif,
+// nobody scores it. No judgment, no interpretation, no fallback —
+// the hook is a router, not a judge.
+func (h *Hook) ReportRepairOutcome(zone, motif string, kept bool) {
+
+	if h.tissue == nil {
+		return // no tissue: nobody to tell, honest silence
+	}
+
+	h.tissue.SendToZone(zone, evocell.FailureReportMsg{Motif: motif, Kept: kept})
+}
+
 // weakestNonTerminalOf returns the weakest non-terminal from an
 // individual's derivation. This is a PURE DELEGATION to the Genomizer 
 // by contract: WeakestNT reads the ProductionHistory—data that only
@@ -528,6 +612,45 @@ func (h *LazyHook) OnGenerationEnd(gen int, pop []IIndividual) {
 		h.inner.OnGenerationEnd(gen, pop)
 	}
 
+}
+
+// AcquiredProfiles forwards the learned profiles THROUGH the decorator
+// (v1.4.0 hardening): the host type-asserts the CONTRACT on whatever
+// hook object it holds — a LazyHook that swallowed it would silently
+// disable acquired immunity in "rescue" mode. Knowledge is knowledge
+// whenever asked; only the GENERATION hooks are gated by activation.
+func (h *LazyHook) AcquiredProfiles() []AcquiredProfile {
+
+	if src, ok := h.inner.(IAcquiredProfileSource); ok {
+		return src.AcquiredProfiles()
+	}
+
+	return nil
+}
+
+// ReportRepairOutcome forwards the repair verdicts THROUGH the decorator
+// (v0.2.0 step 3): same hardening as AcquiredProfiles — the toxicity
+// memory must not depend on the tissue being active. The verdicts of
+// repairs attempted BEFORE activation are still honest feedback: the
+// nuclei score them, their export simply has nothing consolidated yet.
+func (h *LazyHook) ReportRepairOutcome(zone, motif string, kept bool) {
+
+	if r, ok := h.inner.(IAcquiredImmunityReporter); ok {
+		r.ReportRepairOutcome(zone, motif, kept)
+	}
+}
+
+// CellularFragments forwards the zone fragments THROUGH the decorator
+// (v1.4.7 hardening): same pattern as AcquiredProfiles — the rendering
+// must not depend on the tissue's activation schedule. Knowledge is
+// knowledge whenever asked.
+func (h *LazyHook) CellularFragments() []ZoneFragments {
+
+	if src, ok := h.inner.(ICellularFragmentSource); ok {
+		return src.CellularFragments()
+	}
+
+	return nil
 }
 
 /* The transplant circuit (Harvest → Deposit) */
