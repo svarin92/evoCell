@@ -75,4 +75,15 @@ type Config struct {
 	// variable granularity (-n 1, -n 2, -n 3); zero or negative
 	// falls back to the compiled default (evocell.MaxMotifSpan).
 	MaxMotifSpan int
+
+	// Exposure sampling (roadmap level 1): number of world samples
+	// drawn per generation. Zero or negative keeps the CONTINUOUS FULL
+	// BATH (every sample re-diffused at every generation, cost
+	// O(corpus × cells × generations) — fine for a small pilot corpus,
+	// prohibitive at 1-5k words). A positive value delivers the world
+	// in renewed per-generation draws, weighted by each sample's
+	// Weight (frequency), without replacement within a generation:
+	// exposure still accumulates across generations, at a contained
+	// O(k × cells × generations) cost.
+	ExposurePerGeneration int
 }

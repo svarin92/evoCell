@@ -1,0 +1,169 @@
+# Starter tranche of the French lexicon (vocable pilot, evoCell v0.3.0).
+# One 'word [weight]' per line; the weight is the word's RELATIVE
+# FREQUENCY in the language (a morphogen gradient: frequent words weigh
+# more in the zonal profiles). '#' lines and empty lines are ignored.
+#
+# SCALE WARNING: this starter tranche (~150 words) fits the current full
+# re-diffusion of the bath. The 1-5k pilot tranche requires exposure
+# sampling (level 1 prerequisite) — do not just enlarge this file.
+#
+# TARGET HYGIENE (axiom of vital intention, 14 Dec 2026): the evaluator's
+# target word must NEVER appear in the world corpus — survival tension
+# requires that the colony compose the target from learned regularities
+# alone, without the goal ever bathing the tissue.
+#
+# Expected emergent regularities (never named here, LEARNED by the
+# tissue): -tion, -ement, -ance, plural -s, feminine -e endings,
+# nasal vowels in/on, frequent bigrams (ch, qu, ai, eau).
+# NOTE: no words carry ç/accents beyond é è ê à â î ï ô û here — the
+# starter tranche covers them only through the zones that CAN express
+# them; extend deliberately when testing accent zones specifically.
+être 10.0
+avoir 9.5
+faire 8.0
+dire 7.5
+pouvoir 7.0
+aller 7.0
+voir 6.5
+savoir 6.5
+vouloir 6.0
+venir 6.0
+prendre 5.5
+parler 5.5
+donner 5.0
+trouver 5.0
+mettre 5.0
+passer 4.5
+rester 4.5
+demander 4.5
+comprendre 4.0
+devoir 4.5
+croire 4.0
+aimer 4.5
+sembler 4.0
+attendre 3.5
+répondre 3.5
+chercher 4.0
+partir 4.0
+revenir 3.5
+arriver 4.0
+porter 3.5
+montrer 3.5
+penser 4.0
+suivre 3.5
+regarder 4.0
+appeler 3.5
+sentir 3.0
+connaître 3.5
+vivre 3.5
+devenir 3.5
+rendre 3.0
+écrire 3.0
+laisser 3.5
+entendre 3.0
+garder 3.0
+lire 3.0
+mourir 3.0
+recevoir 3.0
+temps 6.0
+jour 5.5
+homme 5.5
+monde 5.0
+vie 5.0
+main 4.5
+chose 4.5
+partie 4.5
+enfant 4.5
+femme 4.5
+œil 3.5
+ville 4.0
+mot 4.0
+histoire 4.0
+monsieur 3.5
+pays 4.0
+ami 3.5
+cas 3.5
+question 3.5
+moment 4.0
+peuple 3.0
+raison 3.5
+place 3.0
+livre 3.5
+tête 3.0
+nation 2.5
+action 3.0
+situation 2.5
+information 2.5
+attention 2.5
+direction 2.0
+tradition 2.0
+relation 2.0
+position 2.0
+condition 2.0
+éducation 2.0
+population 2.0
+station 2.0
+solution 2.0
+décision 2.0
+expression 2.0
+mission 2.0
+passion 2.0
+version 2.0
+gouvernement 2.5
+développement 2.0
+mouvement 2.0
+établissement 2.0
+traitement 2.0
+jugement 1.5
+armement 1.5
+logement 1.5
+argent 2.5
+ # --- adjectifs fréquents ---
+grand 4.0
+petit 4.0
+premier 4.0
+bon 4.5
+nouveau 4.5
+jeune 3.5
+vieux 3.5
+beau 3.5
+joli 2.5
+gros 3.0
+haut 3.0
+fort 3.0
+lourd 2.5
+légère 2.0
+libre 3.0
+simple 3.0
+double 2.5
+propre 2.5
+certain 3.0
+vrai 3.5
+possible 3.0
+important 3.5
+seul 3.5
+français 3.0
+naturel 2.0
+final 2.0
+national 2.0
+social 2.5
+été 3.0
+école 3.0
+état 2.5
+très 3.5
+près 3.0
+après 3.5
+déjà 3.0
+où 3.5
+dès 2.0
+forêt 2.0
+fête 2.5
+mère 3.0
+père 3.0
+frère 2.5
+hiver 2.5
+utiliser 3.0
+âme 2.0
+île 1.5
+coût 2.0
+sûr 1.5

@@ -4,6 +4,8 @@
 package evogo
 
 import (
+	"math"
+	"math/rand"
 	"sort"
 
 	evocell "github.com/svarin92/evoCell"
@@ -45,6 +47,12 @@ type Hook struct {
 	// Buffered world samples: filled by StreamWorld BEFORE the tissue is
 	// seeded, flushed at the first OnGenerationStart (nil-safe streaming).
 	pendingWorld []evocell.WorldSample
+
+	// Dedicated rng stream for exposure sampling (level 1), derived
+	// from cfg.Seed with a distinct offset so it never shares a stream
+	// with immunity or membranes. Lazily initialized: only runs that
+	// actually sample pay for it.
+	worldRng *rand.Rand
 
 	// The terminal and weakness resolver generalizes ITerminalResolver.
 	resolver IDerivationResolver
@@ -139,19 +147,18 @@ func (h *Hook) OnGenerationStart(gen int, pop []IIndividual) {
 
 		}
 
-		// Flush the buffered world samples (StreamWorld may be called
+		// Flush the buffered world samples through the SAME exposure
+		// policy as every later generation (StreamWorld may be called
 		// BEFORE the tissue exists — typically by main, right after
 		// NewHook): the corpus diffuses like a morphogen gradient from
 		// the very first tick. ⚠ v1.3.1: the buffer is KEPT (never
 		// nilled) — the world is not a one-shot priming dose but a
 		// CONTINUOUS bath: it is re-diffused at EVERY OnGenerationStart
-		// (see below). A plastic nucleus consolidates only after
+		// (see diffuseWorld). A plastic nucleus consolidates only after
 		// MinSamplesForProfile observations; a single pass through a
 		// small corpus would starve the learning forever (the honest
 		// silence of v1.3.0 runs was a famine, not a verdict).
-		for _, sample := range h.pendingWorld {
-			h.tissue.Broadcast(evocell.WorldSampleMsg{WorldSample: sample})
-		}
+		h.diffuseWorld()
 		return
 	}
 
@@ -453,13 +460,57 @@ func (h *Hook) pushDifferentiation(gen int) {
 
 }
 
-// diffuseWorld re-broadcasts the stored world corpus to the tissue —
-// the CONTINUOUS morphogen bath. Called at every OnGenerationStart:
-// the world does not prime the tissue once, it keeps bathing it.
+// diffuseWorld bathes the tissue in the stored world corpus at every
+// OnGenerationStart — the CONTINUOUS morphogen gradient. Exposure
+// policy (roadmap level 1): with cfg.ExposurePerGeneration > 0 and a
+// corpus larger than that budget, the world is delivered as a RENEWED
+// PER-GENERATION DRAW instead of the full bath, containing the
+// O(corpus × cells × generations) re-diffusion cost while exposure
+// still accumulates across generations. Zero or negative keeps the
+// historical full bath (correct for a small pilot corpus).
 func (h *Hook) diffuseWorld() {
+	if k := h.cfg.ExposurePerGeneration; k > 0 && len(h.pendingWorld) > k {
+		for _, sample := range h.exposureSample(k) {
+			h.tissue.Broadcast(evocell.WorldSampleMsg{WorldSample: sample})
+		}
+		return
+	}
 	for _, sample := range h.pendingWorld {
 		h.tissue.Broadcast(evocell.WorldSampleMsg{WorldSample: sample})
 	}
+}
+
+// exposureSample draws k distinct samples from the buffered world,
+// each with probability proportional to its Weight (frequency):
+// Efraimidis-Spirakis weighted reservoir — one pass, no mutation of
+// the buffer. A non-positive weight counts as 1: frequency weights
+// are positive by contract, but the sampler must never divide by
+// zero on a degenerate world (honest degradation, never a panic).
+func (h *Hook) exposureSample(k int) []evocell.WorldSample {
+	if h.worldRng == nil {
+		// Distinct offset from cfg.Seed: this stream must not share
+		// its sequence with immunity or membrane randomness.
+		h.worldRng = rand.New(rand.NewSource(h.cfg.Seed + 977))
+	}
+	type keyed struct {
+		key float64
+		idx int
+	}
+	keys := make([]keyed, 0, len(h.pendingWorld))
+	for i, s := range h.pendingWorld {
+		w := s.Weight
+		if w <= 0 {
+			w = 1
+		}
+		u := 1 - h.worldRng.Float64() // in (0, 1]: never Pow(0, x)
+		keys = append(keys, keyed{key: math.Pow(u, 1/w), idx: i})
+	}
+	sort.Slice(keys, func(a, b int) bool { return keys[a].key < keys[b].key })
+	out := make([]evocell.WorldSample, 0, k)
+	for i := 0; i < k && i < len(keys); i++ {
+		out = append(out, h.pendingWorld[keys[i].idx])
+	}
+	return out
 }
 
 // StreamWorld diffuses the world’s corpus into the fabric, drop by drop

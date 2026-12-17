@@ -1,0 +1,11 @@
+// --- Partial French grammar (vocable pilot, evoCell v0.3.0) ---
+// DELIBERATELY FRAGMENTARY: the bare alphabet, accents included, NO
+// syllable structure, NO morphology — the language must be LEARNED by
+// the plastic nuclei from the corpus, never encoded here. Each accent
+// MUST have its own zone of expressibility, or the nuclei of the
+// concerned zones fall silent (receptor specificity, v1.3.1).
+grammar = mot .
+mot = lettre | lettre mot .
+lettre = voyelle | consonante .
+voyelle = "a" | "e" | "i" | "o" | "u" | "y" | "é" | "è" | "ê" | "à" | "â" | "î" | "ï" | "ô" | "ö" | "ù" | "û" | "ü" | "ë" .
+consonante = "b" | "c" | "d" | "f" | "g" | "h" | "j" | "k" | "l" | "m" | "n" | "p" | "q" | "r" | "s" | "t" | "v" | "w" | "x" | "z" | "ç" .

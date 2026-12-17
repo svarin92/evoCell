@@ -8,3 +8,4 @@ pool.csv
 tissue.dot
 best_ever.dot
 best_individual.dot
+*.old*

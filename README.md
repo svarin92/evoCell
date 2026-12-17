@@ -220,10 +220,18 @@ This is why plasticity here goes beyond a mere adaptation mechanism to establish
 
 - [ ] Coordinator actor: integrate the command mailbox and asynchronous management of `Harvest` responses.
 - [ ] Division policy: apply asymmetric division governed by `P(asymmetric) = porosity`.
-- [ ] Harvest and transfer mechanism: implement zone-aware harvest (`HarvestByZone`) and organ grafting (`HarvestByOrgan → Deposit`) targeting weak individuals.
+- [x] Harvest and transfer mechanism: zone-aware harvest (`HarvestByZone`) and organ grafting (`HarvestByOrgan → Deposit`) targeting weak individuals — implemented in `tissue.go`, grafted onto the GE population by `evogo/adapter.go` (shipped in v0.1.0).
 - [ ] Tissue topologies: structure communication, first by *broadcast*, then by Moore grids combined with a quorum radius.
+    - [x] *Broadcast* diffusion (`Tissue.Broadcast`, `SendToZone`).
+    - [ ] Moore grids combined with a quorum radius.
 - [ ] Dynamic validation: put the actors through their paces with [go-super-actor](https://github.com/vladopajic/go-super-actor).
 - [ ] Language modelling: design a symbolic, physiological language model, free from the statistical approach of LLMs — let regularities emerge from a grammar coupled with a physiology of organs.
+    - [x] Vocable pilot (v0.3.0, complete): `examples/vocable` sows a French corpus (weighted tranches up to ~2.6k words, accented alphabet) — French morphology emerges without being decreed (regularities such as `er@final` and `e@medial` discovered on the lettre/mot/mot_tail zones). Four fitness regimes validated (14-15 Dec 2026): *target* (converge on the axiom), *landscape* (level 2: land on real words, 1.00 multi-modal), *neologism* (level 2bis: create beside the world, attestation glass ceiling — `bablieue`, `faciliïer`, never attested), *vital* (level 3: create in the desire's family — the dominant lineage carries `-eur` without ever pronouncing `bonheur`). Run catalogue: `examples/vocable/RUNS.md`.
+    - [x] Exposure sampling for large corpora (level 1): `-x k` draws k frequency-weighted samples per generation (Efraimidis-Spirakis, without replacement, dedicated rng) — `Config.ExposurePerGeneration`; 0 keeps the full continuous bath.
+    - [x] Lexical-landscape evaluator and diversity mechanisms (level 2): `NewLandscape` (proximity to the nearest real word, validity before fitness) with shared tournament selection (identity radius), per-phenotype capping and stochastic reservoir — validated: real words at 1.00 with diversity maintained (9-19 distinct words per generation).
+    - [x] Neologism regime (level 2bis): attestation glass ceiling — an attested word scores half its proximity, the gradient points off the basins' centres; the pool creates beside the world (`faciliïer` → `faciliter`, distance 1, never the word itself). The full certificate/toxicity-loop extension remains open below (composition).
+    - [x] Orchestrator of intentions (level 3): `NewOrchestratedFitness` weighs the survival curve (creation proximity) equally with the desire curve (the morphological profile of the target's name, filtered by the world's own attestations) — the pool rhymes with the desire without pronouncing it (`hauteurr`, `bueur`, `çonàieur`); two glass ceilings: attested words and the desire's exact name. The desire orients through selection, never through repair (the plural antibody keeps healing toward the world).
+    - [ ] Composition: words as terminals of a higher zoning, up to concept approval between organisms (evoTalk).
 
 ---
 

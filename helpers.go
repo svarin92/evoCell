@@ -5,7 +5,7 @@ package evocell
 
 import (
 	"strconv"  // signature : FormatUint base 36
-	"strings"   // argMaxInClass: position-class suffix matching
+	"strings"  // argMaxInClass: position-class suffix matching
 )
 
 // PositionClasses is the SINGLE SOURCE OF TRUTH of the position
@@ -123,28 +123,31 @@ func filterOnMotif(motif string) func(GeneFragment) bool {
 	own := make(map[string]bool)
 
 	for _, m := range strings.Split(motif, "|") {
+		
 		if m != "" {
 			own[m] = true
 		}
 	}
 
 	if len(own) == 0 {
-		return func(GeneFragment) bool { return true } // nothing learned: no license to refuse
+		return func(GeneFragment) bool { return true }  // nothing learned: no license to refuse
 	}
 
 	return func(f GeneFragment) bool {
 
 		if f.Profile == "" {
-			return true // HGT fragment: matter without knowledge passes
+			return true  // HGT fragment: matter without knowledge passes
 		}
 
 		for _, m := range strings.Split(f.Profile, "|") {
+
 			if own[m] {
-				return true // shared motif: same knowledge lineage
+				return true  // shared motif: same knowledge lineage
 			}
+
 		}
 
-		return false // different lineage: not this zone's language
+		return false  // different lineage: not this zone's language
 	}
 }
 
@@ -161,9 +164,11 @@ func argMaxInClass(m map[string]float64, class string, span int) (string, float6
 	best, w := "", 0.0
 
 	for k, v := range m {
+
 		if !strings.HasSuffix(k, "@"+class) {
 			continue
 		}
+
 		// key "seq@class": keep only the sequences of THIS span, so
 		// that a long motif and its shadow (the short n-grams it
 		// contains) never compete within the same election.
@@ -171,9 +176,11 @@ func argMaxInClass(m map[string]float64, class string, span int) (string, float6
 		if len([]rune(seq)) != span {
 			continue
 		}
+
 		if v > w || (v == w && best != "" && k < best) {
 			best, w = k, v
 		}
+
 	}
 
 	return best, w

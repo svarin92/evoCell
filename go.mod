@@ -12,7 +12,7 @@ go 1.27.1
 
 require (
 	github.com/alecthomas/kong v1.16.1
-	github.com/svarin92/evoGo v1.4.7
+	github.com/svarin92/evoGo v1.4.8
 	github.com/vladopajic/go-actor v1.2.0
 )
 
